@@ -3,7 +3,7 @@
 | Card | Phase | Status | Notes |
 |---|---|---|---|
 | Spec + decisions locked | — | Done | PLAN.md (FastAPI, CNN+ONNX, LAN MVP) |
-| P0 Setup: git, venv, FastAPI skeleton, pytest | P0 | Ready | |
+| P0 Setup: git, venv, FastAPI skeleton, pytest | P0 | Done | venv .venv, deps incl. opencv-headless/onnxruntime (no torch); 3 smoke tests green |
 | P1 Backtracking solver + unit tests | P1 | Backlog | |
 | P2 Grid detection + perspective warp + cell crops | P2 | Backlog | |
 | P3 CNN digit model → ONNX + confidence cross-check | P3 | Backlog | synthetic multi-font data |

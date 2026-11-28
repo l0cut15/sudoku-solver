@@ -1,4 +1,4 @@
-"""Recognition accuracy measurement (honest numbers for KANBAN/README).
+"""Recognition accuracy measurement (honest numbers for the README).
 
 Run from repo root:  .venv/bin/python -m train.eval_accuracy
 Writes data/accuracy_pipeline.json and prints a summary.

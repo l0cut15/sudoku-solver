@@ -8,3 +8,11 @@ data/digits_train.npz
 data/digits_test.npz
 data/digits_model.npz
 .env
+
+# Internal planning / agent notes (kept locally, not published)
+AGENTS.md
+CLAUDE.md
+KANBAN.md
+PLAN.md
+spec.md
+*.bak

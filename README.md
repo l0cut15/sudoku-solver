@@ -5,8 +5,8 @@ digits with a small CNN, solves the puzzle, and shows the solution next to
 the recognised grid. Click any cell to correct a misread digit and it
 re-solves straight away. You can download the result as a `.txt` file.
 
-Everything runs locally on the server (a Raspberry Pi 5 on the LAN), with no
-cloud calls. The serving process is torch-free, using OpenCV and onnxruntime.
+Everything runs locally on your own server (it runs fine on a Raspberry Pi 5),
+with no cloud calls. The serving process is torch-free, using OpenCV and onnxruntime.
 
 - **Input:** screenshots and web images, in light or dark mode. Phone photos
   of printed puzzles are out of scope (see [Limitations](#limitations)).
@@ -63,9 +63,9 @@ Build each architecture natively and combine them into one multi-arch tag.
 Here `$SHA` is `git rev-parse --short HEAD`.
 
 ```bash
-# on an arm64 host (rpi5)
+# on an arm64 host
 docker build -t l0cut15/sudoku-solver:$SHA-arm64 . && docker push l0cut15/sudoku-solver:$SHA-arm64
-# on an amd64 host (10.10.11.11, /containers/sudoku-solver)
+# on an amd64 host
 docker build -t l0cut15/sudoku-solver:$SHA-amd64 . && docker push l0cut15/sudoku-solver:$SHA-amd64
 # then, on either host
 docker buildx imagetools create -t l0cut15/sudoku-solver:$SHA -t l0cut15/sudoku-solver:latest \
@@ -179,10 +179,9 @@ jitter mix: rotation, perspective, noise, small sizes):
   "no Sudoku grid found". This is by design, since scope is online images only.
 - **Multiple solutions:** if a misread leaves an under-constrained grid, one
   valid solution is shown without warning that others exist.
-- **Deviation from `spec.md`:** the spec mentions EasyOCR. It was replaced
-  with an ONNX CNN plus template matching to keep the Pi runtime small and
-  torch-free (see `PLAN.md`).
-- Reverse proxying (Nginx Proxy Manager) is handled outside this repo.
+- **No EasyOCR/PyTorch:** digits are read by a small ONNX CNN plus template
+  matching, which keeps the runtime small and torch-free.
+- No reverse proxy or TLS is included; put one in front if you expose it.
 
 ## Project layout
 
@@ -194,5 +193,4 @@ data/           model.onnx (served), accuracy reports, real sample images
 tests/          pytest suite (one file per module + smoke/screenshot/API guards)
 Dockerfile, .dockerignore
 compose.yaml    install from Docker Hub · compose.build.yaml  build-from-source override
-spec.md         original brief · PLAN.md  design decisions · KANBAN.md  progress
 ```

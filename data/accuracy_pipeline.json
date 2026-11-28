@@ -1,0 +1,105 @@
+{
+  "synthetic": {
+    "images": 12,
+    "board_detected": 12,
+    "per_cell_accuracy_pct": 99.28,
+    "given_digit_accuracy_pct": 98.38,
+    "blank_accuracy_pct": 100.0,
+    "perfect_puzzles": 10,
+    "per_image": [
+      [
+        "synth0",
+        78
+      ],
+      [
+        "synth1",
+        81
+      ],
+      [
+        "synth2",
+        81
+      ],
+      [
+        "synth3",
+        81
+      ],
+      [
+        "synth4",
+        81
+      ],
+      [
+        "synth5",
+        81
+      ],
+      [
+        "synth6",
+        81
+      ],
+      [
+        "synth7",
+        81
+      ],
+      [
+        "synth8",
+        81
+      ],
+      [
+        "synth9",
+        81
+      ],
+      [
+        "synth10",
+        81
+      ],
+      [
+        "synth11",
+        77
+      ]
+    ]
+  },
+  "real": [
+    {
+      "file": "data/real/wiki_puzzle.png",
+      "detected": true,
+      "note": "Wikipedia L2G-20050714 puzzle, printed SVG rendered at 1200px (https://commons.wikimedia.org/wiki/File:Sudoku_Puzzle_by_L2G-20050714_standardized_layout.svg)",
+      "per_cell_accuracy_pct": 100.0,
+      "given_accuracy_pct": 100.0,
+      "blank_accuracy_pct": 100.0,
+      "recognised": [
+        "530070000",
+        "600195000",
+        "098000060",
+        "800060003",
+        "400803001",
+        "700020006",
+        "060000280",
+        "000419005",
+        "000080079"
+      ]
+    },
+    {
+      "file": "data/real/handwritten.jpg",
+      "detected": true,
+      "note": "Commons 9x9 sudoku 2022032301, clean scan, thin grey inner lines (https://commons.wikimedia.org/wiki/File:9x9_sudoku_2022032301.jpg)",
+      "per_cell_accuracy_pct": 100.0,
+      "given_accuracy_pct": 100.0,
+      "blank_accuracy_pct": 100.0,
+      "recognised": [
+        "960810000",
+        "700002000",
+        "008076012",
+        "671020038",
+        "030680097",
+        "000730061",
+        "540360009",
+        "180290054",
+        "096040070"
+      ]
+    },
+    {
+      "file": "data/real/newspaper.jpg",
+      "detected": false,
+      "note": "Commons Sudoku en periodico, tilted cropped photo with blue pen handwriting, heavy vignette (https://commons.wikimedia.org/wiki/File:Sudoku_en_peri%C3%B3dico.jpg)"
+    }
+  ]
+}

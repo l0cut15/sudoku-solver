@@ -1,0 +1,7 @@
+{
+  "held_out_acc": 1.0,
+  "train_acc": 0.9995061728395062,
+  "epochs": 6,
+  "n_train": 8100,
+  "n_test": 1350
+}

@@ -31,7 +31,32 @@ def order_points(pts: np.ndarray) -> np.ndarray:
                      pts[np.argmax(s)], pts[np.argmax(d)]], dtype=np.float32)
 
 
-def find_grid_quad(img: np.ndarray) -> np.ndarray | None:
+def _has_grid_lines(gray: np.ndarray, quad: np.ndarray,
+                    min_score: float = 0.65) -> bool:
+    """Warp candidate quad and require real grid-line structure inside.
+
+    Two views of the warped board must agree:
+    * global Otsu (catches the thick box lines; noise can also look dense
+      under closing, so this is only a weak floor);
+    * adaptive mean threshold (real grids score ~0.85-1.0 along line
+      positions because their lines are locally darker than their
+      neighbourhood; random noise collapses to ~0.34).
+    Light blur only: medianBlur erases thin printed lines, the signal here.
+    """
+    warped = warp_board(gray, quad)
+    blur = cv2.GaussianBlur(warped, (3, 3), 0)
+    _, th = cv2.threshold(blur, 0, 255,
+                          cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    th = cv2.morphologyEx(th, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    if _line_score(th) < 0.25:
+        return False
+    ad = cv2.adaptiveThreshold(blur, 255, cv2.ADAPTIVE_THRESH_MEAN_C,
+                               cv2.THRESH_BINARY_INV, 45, 15)
+    return _line_score(ad) >= min_score
+
+
+def find_grid_quad(img: np.ndarray,
+                   min_line_score: float = 0.65) -> np.ndarray | None:
     """Locate the puzzle outline; returns 4 ordered corners (tl,tr,br,bl)
     in original-image coords, or None if nothing plausible is found."""
     gray = _to_gray(img)
@@ -69,26 +94,28 @@ def find_grid_quad(img: np.ndarray) -> np.ndarray | None:
 
     # A real board outline carries a dark line along its edge; noise blobs
     # do not. Prefer boundary coverage, then area.
-    best = None
+    passed = []
     for area, quad in candidates:
         cov = _boundary_coverage(ink_ref, quad)
-        if cov < 0.55:
-            continue
-        key = (round(cov, 2), area)
-        if best is None or key > best[0]:
-            best = (key, quad)
-    if best is not None:
-        return best[1] / scale
+        if cov >= 0.55:
+            passed.append((round(cov, 2), area, quad))
+    passed.sort(key=lambda t: (t[0], t[1]), reverse=True)
+
+    # Final gate: the warped interior must actually show 10x10 grid lines
+    # (noise images yield rectangle-ish contours with no line structure).
+    for _, _, quad in passed:
+        if _has_grid_lines(gray, quad, min_line_score):
+            return quad / scale
 
     # Fallback: rotated bounding box of Otsu foreground pixels.
     ys, xs = np.where(cv2.dilate(otsu, np.ones((5, 5), np.uint8)) > 0)
-    if len(xs) < 200:
-        return None
-    box = cv2.minAreaRect(np.column_stack([xs, ys]).astype(np.float32))
-    quad = order_points(cv2.boxPoints(box))
-    if not _plausible_rect(quad) or _boundary_coverage(ink_ref, quad) < 0.5:
-        return None
-    return quad / scale
+    if len(xs) >= 200:
+        box = cv2.minAreaRect(np.column_stack([xs, ys]).astype(np.float32))
+        quad = order_points(cv2.boxPoints(box))
+        if (_plausible_rect(quad) and _boundary_coverage(ink_ref, quad) >= 0.5
+                and _has_grid_lines(gray, quad, min_line_score)):
+            return quad / scale
+    return None
 
 
 def _boundary_coverage(ink_dilated: np.ndarray, quad: np.ndarray,
@@ -121,6 +148,20 @@ def _plausible_rect(quad: np.ndarray) -> bool:
     if e[0] / (e[2] + 1e-9) < 0.5 or e[1] / (e[3] + 1e-9) < 0.5:
         return False
     return True
+
+
+def _line_score(board_bin: np.ndarray) -> float:
+    """Mean ink coverage along the 10 row/col grid-line positions of a
+    warped square board. Printed grids score >0.9; random noise has no
+    line structure and stays near 0.55."""
+    scores = []
+    n = board_bin.shape[0]
+    for i in range(10):
+        p = min(round(i * (n - 1) / 9), n - 1)
+        band = slice(max(0, p - 3), min(n, p + 4))
+        scores.append(float((board_bin[band, :] > 0).mean(axis=1).max()))
+        scores.append(float((board_bin[:, band] > 0).mean(axis=0).max()))
+    return sum(scores) / len(scores)
 
 
 def warp_board(img: np.ndarray, quad: np.ndarray,

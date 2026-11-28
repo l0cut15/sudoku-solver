@@ -51,7 +51,10 @@ Optional (re)build of the digit model and the accuracy harness:
 - **Solver** (`app/solver.py`): pure-stdlib backtracking with
   most-constrained-variable ordering.
 - **Frontend** (`static/index.html`): vanilla JS drag & drop, grid +
-  solution tables, client-side `.txt` download.
+  solution tables, client-side `.txt` download. Click-to-correct: click
+  any puzzle cell → pick 1–9 or clear → auto re-solve via
+  `/api/solve-grid`; edits get a teal border, contradictory edits are
+  reported and export is disabled until fixed.
 
 ## API
 
@@ -59,6 +62,9 @@ Optional (re)build of the digit model and the accuracy harness:
 `{puzzle, valid, solution, confidences, low_confidence, blank_count,
 elapsed_ms}`. 422 when no grid is found, 400 undecodable/too small,
 413 > 12 MB. `GET /api/health` → `{status, model_present}`.
+`POST /api/solve-grid` (`{"puzzle": 9x9 ints}`) → same shape, re-solves a
+user-edited grid (powers click-to-correct). 422 on malformed grids;
+valid-but-contradictory grids return 200 with `valid: false`.
 
 ## Recognition accuracy (real measurements, `data/accuracy_pipeline.json`)
 
@@ -93,6 +99,5 @@ images), so phone photos are not a target (decided 2026-11-28).
 
 - Phone photos (tilted, vignetted, handwritten): out of scope; online
   images only.
-- Click-to-correct of misread cells (backlog — the UI already flags
-  low-confidence cells to prepare for this).
+- Click-to-correct is implemented (see "How it works" / API above).
 - Serving behind Nginx Proxy Manager: handled by Brett outside this repo.

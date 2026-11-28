@@ -3,7 +3,7 @@
 Decisions locked with Brett (2026-11-28):
 - Stack: FastAPI backend + vanilla JS frontend, Python venv on rpi5, LAN only (`http://rpi5.local:<PORT>`).
 - Recognition (researched): OpenCV grid detect + perspective warp → 81 cell crops → small CNN digit classifier (1–9; blanks detected separately by cell ink/connected-components) exported to ONNX, run via `onnxruntime` CPU (arm64 wheel verified for py3.13). No EasyOCR/PyTorch at runtime. Template matching within the image as cross-check → per-cell confidence score. CNN-over-template match wins accuracy (comparative studies; Arm RPi learning path uses same ONNX pipeline).
-- MVP = upload → grid/OCR → solve → interactive grid display + .txt export. Click-to-correct is phase 2 (UI already shows low-confidence flags to prepare for it).
+- MVP = upload → grid/OCR → solve → interactive grid display + .txt export. Click-to-correct shipped 2026-11-28 (click any cell → pick digit → auto re-solve via /api/solve-grid).
 - Kanban: KANBAN.md in repo, updated at every step.
 
 ## Phases

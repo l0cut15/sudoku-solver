@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from app import solver
 from app.grid import detect_board
@@ -67,6 +68,39 @@ async def solve(file: UploadFile = File(...)):
         "confidences": conf,
         "low_confidence": low,
         "blank_count": sum(v == 0 for row in values for v in row),
+        "elapsed_ms": round((time.perf_counter() - t0) * 1000),
+    }
+
+
+class GridPayload(BaseModel):
+    puzzle: list[list[int]]
+
+
+@app.post("/api/solve-grid")
+def solve_grid(payload: GridPayload):
+    """Re-solve a user-corrected grid (click-to-correct in the UI).
+
+    Same response shape as /api/solve. All cells are user-confirmed, so
+    low_confidence is empty; confidences are 1.0 for givens, 0.0 for cells
+    the solver fills (keeps the UI's given-vs-filled styling working).
+    """
+    t0 = time.perf_counter()
+    g = payload.puzzle
+    if (len(g) != 9
+            or any(len(row) != 9 or any(v not in range(10) for v in row)
+                   for row in g)):
+        raise HTTPException(422, "puzzle must be a 9x9 array of ints 0-9")
+
+    valid = solver.is_valid(g)
+    solution = solver.solve(g) if valid else None
+    conf = [[1.0 if g[r][c] else 0.0 for c in range(9)] for r in range(9)]
+    return {
+        "puzzle": g,
+        "valid": valid,
+        "solution": solution,
+        "confidences": conf,
+        "low_confidence": [],
+        "blank_count": sum(v == 0 for row in g for v in row),
         "elapsed_ms": round((time.perf_counter() - t0) * 1000),
     }
 

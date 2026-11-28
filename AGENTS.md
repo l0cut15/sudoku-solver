@@ -9,7 +9,7 @@ Web app per `spec.md`: upload an image of a Sudoku puzzle, extract digits via Op
 - Run: `.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8321` → http://rpi5.local:8321
 - Re-export the digit model: `train/` scripts (synthetic data → NumPy CNN → `model.onnx`); eval: `train/eval_accuracy.py` (results in `data/accuracy_pipeline.json`).
 
-MVP is built (commits P0–P5, see KANBAN.md). Phase 2 backlog: click-to-correct. Scope is online images only (screenshots/web images); phone photos are out of scope. NPM is done by Brett outside this repo.
+MVP + click-to-correct are built (see KANBAN.md). Remaining backlog: none blocking. Scope is online images only (screenshots/web images); phone photos are out of scope. NPM is done by Brett outside this repo.
 
 ## Locked decisions (see PLAN.md; Brett approved 2026-11-28)
 
@@ -30,5 +30,6 @@ MVP is built (commits P0–P5, see KANBAN.md). Phase 2 backlog: click-to-correct
 - `model.onnx` and `data/accuracy_pipeline.json` are generated artifacts — regenerate via `train/`, don't hand-edit.
 - Tilted/vignetted phone photos fail grid detection (HTTP 422 "no Sudoku grid found"): accepted, out of scope. Screenshots must keep working in both light and dark mode: `tests/test_screenshots.py` guards this.
 - App screenshots draw thin cell lines very faintly; `_has_grid_lines` relies on the thick 3x3 box lines for those. Do not tighten the line gate without running the screenshot tests.
-- uvicorn runs without --reload: restart the server after code changes or it keeps serving the old code.
+- uvicorn runs without --reload: restart the server after code changes or it keeps serving the old code. Before assuming your change "didn't work", check `ss -ltnp | grep 8321` — stale uvicorn instances from earlier sessions squat the port and a new launch silently fails to bind.
+- `/api/solve-grid` returns 405 "Method Not Allowed" when served by an OLD process without the route — same root cause as above.
 - Digits are 1–9 only; empty cells are blanks, not the digit 0.

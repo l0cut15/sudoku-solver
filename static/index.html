@@ -26,7 +26,7 @@
   table { border-collapse: collapse; width: 100%; max-width: 420px;
           aspect-ratio: 1; table-layout: fixed; background: #fff; }
   td { border: 1px solid var(--thin); text-align: center; vertical-align: middle;
-       font-size: clamp(14px, 3.2vw, 22px); padding: 0; }
+       font-size: clamp(14px, 3.2vw, 22px); padding: 0; position: relative; }
   tr.b-right td { border-right: 2px solid var(--line); }
   tr.b-bottom td { border-bottom: 2px solid var(--line); }
   td.filled { font-weight: 600; }
@@ -34,7 +34,15 @@
   td.solved { color: var(--accent); }
   td.lowconf { outline: 3px solid #f59e0b; outline-offset: -3px;
                background: #fef3c7; }
-  td.blank {}
+  td.editable { cursor: pointer; }
+  td.editable:hover { background: #eff6ff; }
+  td.edited { outline: 3px solid #0d9488; outline-offset: -3px; }
+  td select {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    border: 2px solid var(--accent); background: #dbeafe; color: #0f172a;
+    font: inherit; text-align: center; text-align-last: center;
+    appearance: none; -webkit-appearance: none; border-radius: 4px;
+  }
   #actions { margin-top: 1rem; display: flex; gap: .6rem; flex-wrap: wrap; }
   button { background: var(--accent); border: 0; color: #fff; border-radius: 8px;
            padding: .55rem 1rem; font-size: .95rem; cursor: pointer; }
@@ -58,7 +66,11 @@
     <div class="panel">
       <h2>Recognised puzzle</h2>
       <table id="puzzle"></table>
-      <div class="legend"><span class="chip" style="background:#fef3c7;border:2px solid #f59e0b"></span>low confidence &mdash; photo quality may have confused the reader</div>
+      <div class="legend">
+        <span class="chip" style="background:#fef3c7;border:2px solid #f59e0b"></span>low confidence &mdash; photo quality may have confused the reader<br>
+        <span class="chip" style="border:2px solid #0d9488"></span>corrected by you<br>
+        Click any cell to fix a misread digit; the puzzle re-solves automatically.
+      </div>
     </div>
     <div class="panel">
       <h2>Solution</h2>
@@ -71,12 +83,15 @@
   </div>
 </main>
 <script>
+const LOW_CONF = 0.75;  // keep in sync with LOW_CONF in app/recognize.py
 const drop = document.getElementById('drop');
 const picker = document.getElementById('picker');
 const status_ = document.getElementById('status');
 const results = document.getElementById('results');
 const downloadBtn = document.getElementById('download');
-let lastResult = null;
+let lastResult = null;           // latest server result; .puzzle mutates with edits
+const editedCells = new Set();   // 'r,c' keys the user corrected
+let openSel = null;              // { td, sel } while an editor is open
 
 drop.addEventListener('click', () => picker.click());
 drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') picker.click(); });
@@ -96,6 +111,8 @@ async function upload(file) {
   setStatus('Reading puzzle\u2026');
   downloadBtn.disabled = true;
   lastResult = null;
+  closeEditor();
+  editedCells.clear();
   try {
     const res = await fetch('/api/solve', { method: 'POST', body: form });
     const data = await res.json();
@@ -106,30 +123,31 @@ async function upload(file) {
     }
     lastResult = data;
     results.hidden = false;
-    render('puzzle', data.puzzle, data.confidences, true);
+    renderPuzzle();
     if (data.solution) {
-      render('solution', data.solution, data.confidences, false);
+      renderSolution();
       downloadBtn.disabled = false;
       setStatus('Solved in ' + data.elapsed_ms + ' ms \u2014 ' +
-                (data.blank_count) + ' blank cells, ' +
+                data.blank_count + ' blank cells, ' +
                 data.low_confidence.length + ' low-confidence.');
     } else if (!data.valid) {
       document.getElementById('solution').innerHTML = '';
-      setStatus('Read a puzzle but it contains a contradiction (duplicate digits) \u2014 check the highlighted cells.', true);
+      setStatus('Read a puzzle but it contains a contradiction (duplicate digits) \u2014 click a highlighted cell to correct it.', true);
     } else {
       document.getElementById('solution').innerHTML = '';
-      setStatus('Read a puzzle but it has no solution \u2014 check the highlighted cells.', true);
+      setStatus('Read a puzzle but it has no solution \u2014 click a highlighted cell to correct it.', true);
     }
     document.getElementById('meta').textContent =
-      'Blank/given detection and digit reading are automatic; low-confidence cells are the ones most likely wrong.';
+      'Low-confidence cells are the most likely misreads. Click any cell to set its digit (or clear it).';
   } catch (err) {
     setStatus('Upload failed: ' + err.message, true);
   }
 }
 
-function render(id, grid, conf, showConf) {
-  const table = document.getElementById(id);
+function renderPuzzle() {
+  const table = document.getElementById('puzzle');
   table.innerHTML = '';
+  const grid = lastResult.puzzle, conf = lastResult.confidences;
   for (let r = 0; r < 9; r++) {
     const tr = document.createElement('tr');
     if (r % 3 === 2 && r < 8) tr.className = 'b-bottom';
@@ -137,15 +155,113 @@ function render(id, grid, conf, showConf) {
       const td = document.createElement('td');
       if (c % 3 === 2 && c < 8) td.style.borderRight = '2px solid var(--line)';
       const v = grid[r][c];
-      td.textContent = v === 0 ? (id === 'solution' ? '' : '') : v;
-      if (v !== 0) {
-        td.classList.add('filled');
-        td.classList.add(id === 'puzzle' ? 'given' : (conf[r][c] < 1 ? 'solved' : 'given'));
+      td.textContent = v === 0 ? '' : v;
+      if (v !== 0) td.classList.add('filled', 'given');
+      const key = r + ',' + c;
+      if (editedCells.has(key)) td.classList.add('edited');
+      else if (conf[r][c] < LOW_CONF) {
+        td.classList.add('lowconf');
+        td.title = 'Low confidence (' + conf[r][c].toFixed(2) + ') \u2014 click to correct';
       }
-      if (showConf && conf[r][c] < 0.75 && id === 'puzzle') td.classList.add('lowconf');
+      td.classList.add('editable');
+      td.addEventListener('click', () => openEditor(r, c, td));
       tr.appendChild(td);
     }
     table.appendChild(tr);
+  }
+}
+
+function renderSolution() {
+  const table = document.getElementById('solution');
+  table.innerHTML = '';
+  const sol = lastResult.solution, grid = lastResult.puzzle;
+  for (let r = 0; r < 9; r++) {
+    const tr = document.createElement('tr');
+    if (r % 3 === 2 && r < 8) tr.className = 'b-bottom';
+    for (let c = 0; c < 9; c++) {
+      const td = document.createElement('td');
+      if (c % 3 === 2 && c < 8) td.style.borderRight = '2px solid var(--line)';
+      const v = sol[r][c];
+      td.textContent = v === 0 ? '' : v;
+      if (v !== 0) td.classList.add('filled', grid[r][c] !== 0 ? 'given' : 'solved');
+      tr.appendChild(td);
+    }
+    table.appendChild(tr);
+  }
+}
+
+function openEditor(r, c, td) {
+  if (openSel && openSel.td === td) return;   // already editing this cell
+  closeEditor();
+  const sel = document.createElement('select');
+  for (let v = 0; v <= 9; v++) {
+    const opt = document.createElement('option');
+    opt.value = v;
+    opt.textContent = v === 0 ? '\u2014' : v;
+    if (v === lastResult.puzzle[r][c]) opt.selected = true;
+    sel.appendChild(opt);
+  }
+  td.appendChild(sel);
+  sel.focus();
+  openSel = { td, sel };
+  sel.addEventListener('change', () => {
+    const v = +sel.value;
+    closeEditor();
+    commit(r, c, v);
+  });
+  sel.addEventListener('blur', closeEditor);
+  sel.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); closeEditor(); }
+  });
+}
+
+function closeEditor() {
+  if (!openSel) return;
+  const { sel } = openSel;
+  openSel = null;
+  sel.remove();
+}
+
+function commit(r, c, v) {
+  if (!lastResult || lastResult.puzzle[r][c] === v) return;
+  lastResult.puzzle[r][c] = v;
+  lastResult.confidences[r][c] = 1.0;   // user-confirmed
+  editedCells.add(r + ',' + c);
+  renderPuzzle();
+  resolve();
+}
+
+async function resolve() {
+  setStatus('Re-solving\u2026');
+  downloadBtn.disabled = true;
+  try {
+    const res = await fetch('/api/solve-grid', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ puzzle: lastResult.puzzle })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setStatus('Re-solve failed: ' + (data.detail || ('Error ' + res.status)), true);
+      return;
+    }
+    lastResult.solution = data.solution;
+    lastResult.valid = data.valid;
+    lastResult.blank_count = data.blank_count;
+    lastResult.elapsed_ms = data.elapsed_ms;
+    if (data.solution) {
+      renderSolution();
+      downloadBtn.disabled = false;
+      setStatus('Re-solved in ' + data.elapsed_ms + ' ms \u2014 ' +
+                editedCells.size + ' cell' + (editedCells.size === 1 ? '' : 's') + ' corrected.');
+    } else {
+      document.getElementById('solution').innerHTML = '';
+      setStatus(data.valid
+        ? 'That puzzle has no solution \u2014 change or clear one of your entries.'
+        : 'That entry creates a duplicate in a row, column or box \u2014 click a cell again to fix it.', true);
+    }
+  } catch (err) {
+    setStatus('Re-solve failed: ' + err.message, true);
   }
 }
 
@@ -161,8 +277,12 @@ downloadBtn.addEventListener('click', () => {
     });
     txt += line + '\n';
   });
-  txt += '\nPuzzle (0 = was blank):\n';
-  lastResult.puzzle.forEach(row => { txt += row.join(' ') + '\n'; });
+  txt += '\nPuzzle (0 = was blank, * = corrected):\n';
+  lastResult.puzzle.forEach((row, r) => {
+    txt += row.map((v, c) =>
+      (v === 0 ? '0' : v) + (editedCells.has(r + ',' + c) ? '*' : ' ')
+    ).join('').trimEnd() + '\n';
+  });
   const blob = new Blob([txt], { type: 'text/plain' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -170,6 +290,12 @@ downloadBtn.addEventListener('click', () => {
   a.click();
   URL.revokeObjectURL(a.href);
 });
+
+// Test/automation hook (used by the browser e2e check).
+window.__app = {
+  get state() { return lastResult; },
+  editedCells, commit
+};
 </script>
 </body>
 </html>

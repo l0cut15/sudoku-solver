@@ -5,7 +5,7 @@ Web app per `spec.md`: upload an image of a Sudoku puzzle, extract digits via Op
 ## Commands (verified 2026-11-28)
 
 - Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
-- Test: `.venv/bin/python -m pytest` (23 tests, ~2s)
+- Test: `.venv/bin/python -m pytest` (~2s)
 - Run: `.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8321` → http://rpi5.local:8321
 - Re-export the digit model: `train/` scripts (synthetic data → NumPy CNN → `model.onnx`); eval: `train/eval_accuracy.py` (results in `data/accuracy_pipeline.json`).
 
@@ -20,7 +20,9 @@ MVP is built (commits P0–P5, see KANBAN.md). Phase 2 backlog: click-to-correct
 
 ## Conventions
 
-None observable yet (no code). Follow PLAN.md phase boundaries — each phase ends with its tests passing before the next starts.
+- One module per pipeline stage in `app/` (`grid.py` → `recognize.py` → `solver.py`, `main.py` = FastAPI shell); tests mirror modules (`tests/test_grid.py` etc.) plus `test_smoke.py` and `test_screenshots.py` as regression guards.
+- `train/` scripts run as modules: `.venv/bin/python -m train.dataset` / `train.train_digits` / `train.eval_accuracy`.
+- One git commit per unit of verified work; KANBAN.md card updated in the same commit; commit messages are `Phase: summary` (e.g. `P2: OpenCV grid detection, ...`).
 
 ## Pitfalls
 

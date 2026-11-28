@@ -13,7 +13,7 @@ python3 -m venv .venv
 # 2. Install pinned dependencies
 .venv/bin/pip install -r requirements.txt
 
-# 3. Run the test suite  → 23 passed
+# 3. Run the test suite  → all tests pass (~2s)
 .venv/bin/python -m pytest
 
 # 4. Run the server (LAN-visible)

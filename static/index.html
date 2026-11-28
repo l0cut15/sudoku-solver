@@ -1,5 +1,175 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>AI Sudoku Solver</title></head>
-<body><h1>AI Sudoku Solver</h1><p>Frontend lands in P4.</p></body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Sudoku Solver</title>
+<style>
+  :root { --line:#333; --thin:#bbb; --bg:#fafafa; --accent:#2563eb; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; background: var(--bg);
+         margin: 0; padding: 1rem; color: #111; }
+  h1 { font-size: 1.35rem; margin: .25rem 0 1rem; }
+  main { max-width: 960px; margin: 0 auto; }
+  #drop {
+    border: 2px dashed #94a3b8; border-radius: 12px; background: #fff;
+    padding: 2.2rem 1rem; text-align: center; cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  #drop.over { border-color: var(--accent); background: #eff6ff; }
+  #drop p { margin: .25rem 0; color: #475569; }
+  #status { min-height: 1.4em; margin: .6rem 0; color: #334155; font-size: .95rem; }
+  #status.err { color: #b91c1c; }
+  .grids { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-top: .5rem; }
+  .panel { flex: 1 1 320px; }
+  .panel h2 { font-size: 1rem; margin: 0 0 .4rem; }
+  table { border-collapse: collapse; width: 100%; max-width: 420px;
+          aspect-ratio: 1; table-layout: fixed; background: #fff; }
+  td { border: 1px solid var(--thin); text-align: center; vertical-align: middle;
+       font-size: clamp(14px, 3.2vw, 22px); padding: 0; }
+  tr.b-right td { border-right: 2px solid var(--line); }
+  tr.b-bottom td { border-bottom: 2px solid var(--line); }
+  td.filled { font-weight: 600; }
+  td.given  { color: #0f172a; background: #f1f5f9; }
+  td.solved { color: var(--accent); }
+  td.lowconf { outline: 3px solid #f59e0b; outline-offset: -3px;
+               background: #fef3c7; }
+  td.blank {}
+  #actions { margin-top: 1rem; display: flex; gap: .6rem; flex-wrap: wrap; }
+  button { background: var(--accent); border: 0; color: #fff; border-radius: 8px;
+           padding: .55rem 1rem; font-size: .95rem; cursor: pointer; }
+  button[disabled] { background: #94a3b8; cursor: default; }
+  .legend { font-size: .8rem; color: #64748b; margin-top: .4rem; }
+  .chip { display:inline-block; width:.9em; height:.9em; border-radius:3px;
+          vertical-align:-2px; margin-right:.25em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AI Sudoku Solver</h1>
+  <div id="drop" tabindex="0" role="button" aria-label="Upload puzzle image">
+    <p><strong>Drop a Sudoku photo here</strong> or click to choose a file</p>
+    <p>JPG / PNG / WebP &mdash; processed locally on the Pi, nothing leaves the LAN.</p>
+    <input type="file" id="picker" accept="image/*" hidden>
+  </div>
+  <div id="status"></div>
+
+  <div class="grids" hidden id="results">
+    <div class="panel">
+      <h2>Recognised puzzle</h2>
+      <table id="puzzle"></table>
+      <div class="legend"><span class="chip" style="background:#fef3c7;border:2px solid #f59e0b"></span>low confidence &mdash; photo quality may have confused the reader</div>
+    </div>
+    <div class="panel">
+      <h2>Solution</h2>
+      <table id="solution"></table>
+      <div id="actions">
+        <button id="download" disabled>Download .txt</button>
+      </div>
+      <div class="legend" id="meta"></div>
+    </div>
+  </div>
+</main>
+<script>
+const drop = document.getElementById('drop');
+const picker = document.getElementById('picker');
+const status_ = document.getElementById('status');
+const results = document.getElementById('results');
+const downloadBtn = document.getElementById('download');
+let lastResult = null;
+
+drop.addEventListener('click', () => picker.click());
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') picker.click(); });
+['dragover','dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) upload(f); });
+picker.addEventListener('change', () => { if (picker.files[0]) upload(picker.files[0]); });
+
+function setStatus(msg, isError) {
+  status_.textContent = msg;
+  status_.className = isError ? 'err' : '';
+}
+
+async function upload(file) {
+  const form = new FormData();
+  form.append('file', file);
+  setStatus('Reading puzzle\u2026');
+  downloadBtn.disabled = true;
+  lastResult = null;
+  try {
+    const res = await fetch('/api/solve', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) {
+      setStatus(data.detail || ('Error ' + res.status), true);
+      results.hidden = true;
+      return;
+    }
+    lastResult = data;
+    results.hidden = false;
+    render('puzzle', data.puzzle, data.confidences, true);
+    if (data.solution) {
+      render('solution', data.solution, data.confidences, false);
+      downloadBtn.disabled = false;
+      setStatus('Solved in ' + data.elapsed_ms + ' ms \u2014 ' +
+                (data.blank_count) + ' blank cells, ' +
+                data.low_confidence.length + ' low-confidence.');
+    } else if (!data.valid) {
+      document.getElementById('solution').innerHTML = '';
+      setStatus('Read a puzzle but it contains a contradiction (duplicate digits) \u2014 check the highlighted cells.', true);
+    } else {
+      document.getElementById('solution').innerHTML = '';
+      setStatus('Read a puzzle but it has no solution \u2014 check the highlighted cells.', true);
+    }
+    document.getElementById('meta').textContent =
+      'Blank/given detection and digit reading are automatic; low-confidence cells are the ones most likely wrong.';
+  } catch (err) {
+    setStatus('Upload failed: ' + err.message, true);
+  }
+}
+
+function render(id, grid, conf, showConf) {
+  const table = document.getElementById(id);
+  table.innerHTML = '';
+  for (let r = 0; r < 9; r++) {
+    const tr = document.createElement('tr');
+    if (r % 3 === 2 && r < 8) tr.className = 'b-bottom';
+    for (let c = 0; c < 9; c++) {
+      const td = document.createElement('td');
+      if (c % 3 === 2 && c < 8) td.style.borderRight = '2px solid var(--line)';
+      const v = grid[r][c];
+      td.textContent = v === 0 ? (id === 'solution' ? '' : '') : v;
+      if (v !== 0) {
+        td.classList.add('filled');
+        td.classList.add(id === 'puzzle' ? 'given' : (conf[r][c] < 1 ? 'solved' : 'given'));
+      }
+      if (showConf && conf[r][c] < 0.75 && id === 'puzzle') td.classList.add('lowconf');
+      tr.appendChild(td);
+    }
+    table.appendChild(tr);
+  }
+}
+
+downloadBtn.addEventListener('click', () => {
+  if (!lastResult || !lastResult.solution) return;
+  let txt = 'Sudoku solution\n===============\n\n';
+  lastResult.solution.forEach((row, r) => {
+    if (r % 3 === 0 && r > 0) txt += '------+-------+------\n';
+    let line = '';
+    row.forEach((v, c) => {
+      if (c % 3 === 0 && c > 0) line += ' | ';
+      line += v;
+    });
+    txt += line + '\n';
+  });
+  txt += '\nPuzzle (0 = was blank):\n';
+  lastResult.puzzle.forEach(row => { txt += row.join(' ') + '\n'; });
+  const blob = new Blob([txt], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'sudoku-solution.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+</script>
+</body>
 </html>

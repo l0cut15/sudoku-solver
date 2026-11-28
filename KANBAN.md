@@ -8,6 +8,6 @@
 | P2 Grid detection + perspective warp + cell crops | P2 | Done | contour+quad with boundary-ink scoring, minAreaRect fallback, global Otsu cells; passes rotate/persp/noise/size variants |
 | P3 CNN digit model → ONNX + confidence cross-check | P3 | Done | NumPy-written CNN (gradcheck passed, no torch anywhere), 99.95%/100% digit acc on train/held-out synthetic digits; exported ONNX (parity 1.8e-7); template-match cross-check + confidence in app/recognize.py; pipeline: 99.3% per-cell synth (12 imgs), 100% on 2 real printed puzzles, newspaper photo NOT detected (honest gap, see README) |
 | P4 API `/api/solve` + drag-drop UI + .txt export | P4 | Done | POST /api/solve returns puzzle/solution/confidences/low_confidence; vanilla-JS drag-drop page, yellow border on low-conf cells, client-side .txt download; 23 tests green |
-| P5 End-to-end verify on rpi5 with real images | P5 | Backlog | |
+| P5 End-to-end verify on rpi5 with real images | P5 | Done | uvicorn 0.0.0.0:8321 live-verified: GET / 200, curl -F wiki_puzzle.png & handwritten.jpg -> 200 with valid+consistent solution (120/94 ms), newspaper photo -> honest 422 'no grid'; torch absent at import; requirements.txt + README with exact verified commands. Accuracy: 99.28% per-cell synth (12 held-out imgs), 100%/100% on 2 real printed images, tilted newspaper photo NOT detected (real gap, first post-MVP item) |
 | Phase 2: click-to-correct cells | P6 | Backlog | |
 | Phase 2: serve behind NPM | P6 | Backlog | |

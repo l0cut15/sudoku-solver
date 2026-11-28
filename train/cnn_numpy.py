@@ -3,7 +3,7 @@
 Architecture (NHWC internally, NCHW at the ONNX boundary):
   input 28x28x1 -> conv 3x3 x8  -> relu -> maxpool 2 -> 14x14x8
               -> conv 3x3 x16 -> relu -> maxpool 2 -> 7x7x16
-              -> flatten 784 -> fc 48 -> relu -> fc 10 -> softmax
+              -> flatten 784 -> fc 48 -> relu -> fc 9 -> softmax
 
 Classes: 0..8 map to digits 1..9. No torch, no frameworks — only numpy.
 """

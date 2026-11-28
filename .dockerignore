@@ -1,0 +1,7 @@
+# Only app/, static/, data/model.onnx and requirements.txt are needed in the image.
+*
+!app/
+!static/
+!data/model.onnx
+!requirements.txt
+**/__pycache__

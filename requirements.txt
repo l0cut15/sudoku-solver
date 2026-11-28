@@ -1,14 +1,9 @@
+# Runtime (serving) dependencies — deliberately NO torch, NO EasyOCR.
 # Pinned from `.venv/bin/pip freeze` on rpi5 (Python 3.13.5, arm64), 2026-11-28.
-# Runtime (serving) — deliberately NO torch, NO EasyOCR:
+# This is all the Docker image installs.
 fastapi==0.165.0
 uvicorn==0.55.0
 python-multipart==0.0.34
 numpy==2.5.5
-pillow==13.0.0
 opencv-python-headless==5.1.0.95
 onnxruntime==1.32.0
-# Train-time only (ONNX graph build/export):
-onnx==1.23.2
-# Test-time only:
-pytest==9.2.0
-httpx==0.29.0

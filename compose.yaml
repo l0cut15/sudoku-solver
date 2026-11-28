@@ -1,0 +1,11 @@
+services:
+  sudoku:
+    build: .
+    image: sudoku-solver:latest
+    container_name: sudoku-solver
+    ports:
+      - "${SUDOKU_PORT:-8321}:8321"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp

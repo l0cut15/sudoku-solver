@@ -1,0 +1,8 @@
+# Local development: runtime + training/export + tests.
+-r requirements.txt
+# Train-time only (synthetic digit rendering + ONNX export in train/):
+pillow==13.0.0
+onnx==1.23.2
+# Test-time only:
+pytest==9.2.0
+httpx==0.29.0

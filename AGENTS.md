@@ -4,7 +4,8 @@ Web app per `spec.md`: upload an image of a Sudoku puzzle, extract digits via Op
 
 ## Commands (verified 2026-11-28)
 
-- Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
+- Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt` (runtime-only deps are `requirements.txt`, used by the Docker image)
+- Docker: `docker compose up -d --build` → port 8321 (override with `SUDOKU_PORT=8322`)
 - Test: `.venv/bin/python -m pytest` (~2s)
 - Run: `.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8321` → http://rpi5.local:8321
 - Re-export the digit model: `train/` scripts (synthetic data → NumPy CNN → `model.onnx`); eval: `train/eval_accuracy.py` (results in `data/accuracy_pipeline.json`).

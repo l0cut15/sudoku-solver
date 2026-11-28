@@ -1,5 +1,6 @@
 """P6 click-to-correct: POST /api/solve-grid re-solves user-edited grids."""
 import copy
+import time
 
 from fastapi.testclient import TestClient
 
@@ -30,8 +31,10 @@ def test_solve_grid_valid():
             if PUZZLE[r][c]:
                 assert data["solution"][r][c] == PUZZLE[r][c]
     # shape mirrors /api/solve
-    assert set(data) == {"puzzle", "valid", "solution", "confidences",
-                         "low_confidence", "blank_count", "elapsed_ms"}
+    assert set(data) == {"puzzle", "valid", "solution", "timed_out",
+                         "confidences", "low_confidence", "blank_count",
+                         "elapsed_ms"}
+    assert data["timed_out"] is False
     assert data["low_confidence"] == []
     # confidences: 1.0 on givens, 0.0 where the solver fills
     for r in range(9):
@@ -80,3 +83,21 @@ def test_solve_grid_rejects_bad_shapes():
                                            "junk": 1}).status_code == 200  # extra keys ignored
     assert c.post("/api/solve-grid",
                   json={"puzzle": [["x"] * 9 for _ in range(9)]}).status_code == 422
+
+
+# Sparse duplicate-free grid the solver cannot settle quickly (> 2 min
+# unbounded); the search budget must cut it off instead of hanging the server.
+ADVERSARIAL = solver.parse_string(
+    ".....5.8....6.1.43..........1.5........1.6...3......."
+    "553.....61........4.........")
+
+
+def test_solve_grid_adversarial_grid_times_out_fast():
+    t0 = time.time()
+    resp = client().post("/api/solve-grid", json={"puzzle": ADVERSARIAL})
+    assert time.time() - t0 < 5.0
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["valid"] is True
+    assert data["solution"] is None
+    assert data["timed_out"] is True

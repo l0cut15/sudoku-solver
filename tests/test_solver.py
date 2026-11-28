@@ -107,3 +107,12 @@ def test_parse_string_and_format_roundtrip():
         parse_string("123")
     text = format_grid(grid)
     assert "5 3 . | . 7 ." in text
+
+
+def test_search_budget_raises_timeout():
+    from app.solver import SolverTimeout
+    sparse = parse_string(
+        ".....5.8....6.1.43..........1.5........1.6...3......."
+        "553.....61........4.........")
+    with pytest.raises(SolverTimeout):
+        solve(sparse, max_nodes=10_000)

@@ -63,45 +63,78 @@ def is_solved(grid: list[list[int]]) -> bool:
     return all(grid[r][c] != 0 for r in range(9) for c in range(9)) and is_valid(grid)
 
 
-def _candidates(grid: list[list[int]], r: int, c: int) -> set[int]:
-    used = {grid[pr][pc] for (pr, pc) in PEERS[(r, c)]}
-    return set(DIGITS) - used
+MAX_NODES = 200_000  # search budget; ~1-2 s on rpi5. Real puzzles need < 1k.
 
 
-def solve(grid: list[list[int]]) -> list[list[int]] | None:
-    """Solve a Sudoku grid with backtracking + MRV + constraint propagation.
+class SolverTimeout(RuntimeError):
+    """The search budget ran out before a solution (or proof of none) was found."""
+
+
+def solve(grid: list[list[int]], max_nodes: int = MAX_NODES) -> list[list[int]] | None:
+    """Solve a Sudoku grid with backtracking + MRV over bitmask candidates.
 
     Returns a new 9x9 grid, or None if the puzzle has no solution.
     Given digits are never modified; an already-invalid grid yields None.
+    Raises SolverTimeout if more than `max_nodes` placements are tried
+    (adversarial near-empty / unsolvable grids could otherwise run for minutes).
     """
     work = [row[:] for row in grid]
     if not is_valid(work):
         return None
 
-    def find_empty() -> tuple[int, int] | None:
-        """MRV: pick the empty cell with the fewest candidates."""
-        best: tuple[int, int] | None = None
-        best_cands: set[int] | None = None
-        for r in range(9):
-            for c in range(9):
-                if work[r][c] == 0:
-                    cands = _candidates(work, r, c)
-                    if best_cands is None or len(cands) < len(best_cands):
-                        best, best_cands = (r, c), cands
-                        if not cands:  # dead end pruned immediately
-                            return best
-        return best
+    # Bit d-1 set in rows[r] / cols[c] / boxes[b] means digit d is used there.
+    rows, cols, boxes = [0] * 9, [0] * 9, [0] * 9
+    empties: list[tuple[int, int, int]] = []
+    for r in range(9):
+        for c in range(9):
+            b = (r // 3) * 3 + c // 3
+            v = work[r][c]
+            if v:
+                bit = 1 << (v - 1)
+                rows[r] |= bit
+                cols[c] |= bit
+                boxes[b] |= bit
+            else:
+                empties.append((r, c, b))
+    nodes = 0
 
     def backtrack() -> bool:
-        cell = find_empty()
-        if cell is None:
-            return True  # no empty cells left
-        r, c = cell
-        for d in sorted(_candidates(work, r, c)):
-            work[r][c] = d
+        nonlocal nodes
+        if not empties:
+            return True
+        # MRV: pick the empty cell with the fewest candidates.
+        best_i, best_free, best_n = -1, 0, 10
+        for i, (r, c, b) in enumerate(empties):
+            free = ~(rows[r] | cols[c] | boxes[b]) & 0x1FF
+            n = free.bit_count()
+            if n < best_n:
+                best_i, best_free, best_n = i, free, n
+                if n <= 1:
+                    break
+        if best_n == 0:
+            return False  # dead end
+        r, c, b = empties[best_i]
+        empties[best_i] = empties[-1]
+        empties.pop()
+        free = best_free
+        while free:
+            bit = free & -free
+            free ^= bit
+            nodes += 1
+            if nodes > max_nodes:
+                raise SolverTimeout(f"no result after {max_nodes} placements")
+            rows[r] |= bit
+            cols[c] |= bit
+            boxes[b] |= bit
+            work[r][c] = bit.bit_length()
             if backtrack():
                 return True
-            work[r][c] = 0
+            rows[r] ^= bit
+            cols[c] ^= bit
+            boxes[b] ^= bit
+        work[r][c] = 0
+        empties.append((r, c, b))
+        empties[best_i], empties[-1] = empties[-1], empties[best_i]
         return False
 
     return work if backtrack() else None

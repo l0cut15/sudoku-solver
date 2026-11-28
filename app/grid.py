@@ -42,6 +42,12 @@ def _has_grid_lines(gray: np.ndarray, quad: np.ndarray,
       positions because their lines are locally darker than their
       neighbourhood; random noise collapses to ~0.34).
     Light blur only: medianBlur erases thin printed lines, the signal here.
+
+    App screenshots often draw the thin cell lines so faintly (light grey on
+    white, dark grey on near-black) that they vanish at 450px, while the
+    thick 3x3 box lines stay crisp. So a board also passes when both
+    interior box lines (1/3 and 2/3) are strong on both axes; noise cannot
+    put near-full-length lines at exactly those positions.
     """
     warped = warp_board(gray, quad)
     blur = cv2.GaussianBlur(warped, (3, 3), 0)
@@ -52,7 +58,9 @@ def _has_grid_lines(gray: np.ndarray, quad: np.ndarray,
         return False
     ad = cv2.adaptiveThreshold(blur, 255, cv2.ADAPTIVE_THRESH_MEAN_C,
                                cv2.THRESH_BINARY_INV, 45, 15)
-    return _line_score(ad) >= min_score
+    if _line_score(ad) >= min_score:
+        return True
+    return _line_score(ad, lines=(3, 6), reduce=min) >= 0.8
 
 
 def find_grid_quad(img: np.ndarray,
@@ -65,6 +73,21 @@ def find_grid_quad(img: np.ndarray,
     if scale < 1.0:
         gray = cv2.resize(gray, None, fx=scale, fy=scale,
                           interpolation=cv2.INTER_AREA)
+    # Dark-mode screenshots draw light lines on a dark board; everything
+    # below assumes dark ink on a light page, so try the likelier polarity
+    # first and fall back to the other.
+    inv = cv2.bitwise_not(gray)
+    for g in ((inv, gray) if gray.mean() < 128 else (gray, inv)):
+        quad = _find_quad_one_polarity(g, min_line_score)
+        if quad is not None:
+            return quad / scale
+    return None
+
+
+def _find_quad_one_polarity(gray: np.ndarray,
+                            min_line_score: float) -> np.ndarray | None:
+    """find_grid_quad body for one polarity (dark ink on light), in the
+    (possibly downscaled) coords of `gray`."""
     img_area = gray.shape[0] * gray.shape[1]
 
     denoised = cv2.medianBlur(gray, 3)
@@ -105,7 +128,7 @@ def find_grid_quad(img: np.ndarray,
     # (noise images yield rectangle-ish contours with no line structure).
     for _, _, quad in passed:
         if _has_grid_lines(gray, quad, min_line_score):
-            return quad / scale
+            return quad
 
     # Fallback: rotated bounding box of Otsu foreground pixels.
     ys, xs = np.where(cv2.dilate(otsu, np.ones((5, 5), np.uint8)) > 0)
@@ -114,7 +137,7 @@ def find_grid_quad(img: np.ndarray,
         quad = order_points(cv2.boxPoints(box))
         if (_plausible_rect(quad) and _boundary_coverage(ink_ref, quad) >= 0.5
                 and _has_grid_lines(gray, quad, min_line_score)):
-            return quad / scale
+            return quad
     return None
 
 
@@ -150,17 +173,21 @@ def _plausible_rect(quad: np.ndarray) -> bool:
     return True
 
 
-def _line_score(board_bin: np.ndarray) -> float:
-    """Mean ink coverage along the 10 row/col grid-line positions of a
-    warped square board. Printed grids score >0.9; random noise has no
-    line structure and stays near 0.55."""
+def _line_score(board_bin: np.ndarray, lines=range(10),
+                reduce=None) -> float:
+    """Ink coverage along the given row/col grid-line positions (0..9) of a
+    warped square board, averaged by default (or combined with `reduce`).
+    Printed grids score >0.9; random noise has no line structure and stays
+    near 0.55."""
     scores = []
     n = board_bin.shape[0]
-    for i in range(10):
+    for i in lines:
         p = min(round(i * (n - 1) / 9), n - 1)
         band = slice(max(0, p - 3), min(n, p + 4))
         scores.append(float((board_bin[band, :] > 0).mean(axis=1).max()))
         scores.append(float((board_bin[:, band] > 0).mean(axis=0).max()))
+    if reduce is not None:
+        return float(reduce(scores))
     return sum(scores) / len(scores)
 
 

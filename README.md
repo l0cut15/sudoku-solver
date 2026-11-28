@@ -79,17 +79,20 @@ Real images from Wikimedia Commons:
 |---|---|---|
 | `wiki_puzzle.png` (printed puzzle) | commons.wikimedia.org/wiki/File:Sudoku_Puzzle_by_L2G-20050714_standardized_layout.svg | detected, **100 %** per-cell (all 81 cells vs ground truth) |
 | `handwritten.jpg` (clean scan, thin grey inner lines) | commons.wikimedia.org/wiki/File:9x9_sudoku_2022032301.jpg | detected, **100 %** per-cell |
-| `newspaper.jpg` (tilted phone photo, ballpoint entries, heavy vignette, neighbouring grids in frame) | commons.wikimedia.org/wiki/File:Sudoku_en_peri%C3%B3dico.jpg | **NOT detected — `/api/solve` returns 422. Known gap.** |
+| `newspaper.jpg` (tilted phone photo, ballpoint entries, heavy vignette, neighbouring grids in frame) | commons.wikimedia.org/wiki/File:Sudoku_en_peri%C3%B3dico.jpg | **NOT detected — `/api/solve` returns 422.** Out of scope (see below). |
+| `tests/data/screenshot_dark.png` (dark-mode app screenshot: light lines on near-black, faint cell lines) | user-supplied | detected, **100 %** per-cell, solved |
+| `tests/data/screenshot_light.png` (light app screenshot, highlighted cells, faint cell lines) | user-supplied | detected, **100 %** per-cell, solved |
 
-Honest summary: printed/scan-quality images are read essentially
-perfectly; a difficult angled newspaper photo with handwriting and
-vignetting is currently rejected outright rather than mis-solved.
-Closing that gap (CLAHE/background-division preprocessing, Hough-based
-quad fallback) is the first post-MVP item.
+Honest summary: printed/scan-quality images and app screenshots (light
+or dark mode) are read essentially perfectly; a difficult angled
+newspaper photo with handwriting and vignetting is rejected outright
+rather than mis-solved. Scope is online images only (screenshots, web
+images), so phone photos are not a target (decided 2026-11-28).
 
 ## Known limitations / phase 2
 
-- Difficult real photos (see newspaper above).
+- Phone photos (tilted, vignetted, handwritten): out of scope; online
+  images only.
 - Click-to-correct of misread cells (backlog — the UI already flags
   low-confidence cells to prepare for this).
-- Serving behind Nginx Proxy Manager (backlog).
+- Serving behind Nginx Proxy Manager: handled by Brett outside this repo.

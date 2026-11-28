@@ -17,4 +17,7 @@ Decisions locked with Brett (2026-11-28):
 
 ## Phase 2 (backlog)
 - Click-to-correct cells for misread digits, re-solve button.
-- Optional: serve behind NPM (sudoko.lan.zeroart.net).
+- ~~Optional: serve behind NPM (sudoko.lan.zeroart.net).~~ Brett handles this outside the repo (2026-11-28).
+
+## Scope (2026-11-28)
+- Input is online images only (screenshots, web images). Phone photos of printed puzzles are out of scope; no further work on the newspaper-photo gap.

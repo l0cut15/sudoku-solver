@@ -5,8 +5,7 @@ digits with a small CNN, solves the puzzle, and shows the solution next to
 the recognised grid. Click any cell to correct a misread digit and it
 re-solves straight away. You can download the result as a `.txt` file.
 
-Everything runs locally on your own server (it runs fine on a Raspberry Pi 5),
-with no cloud calls. The serving process is torch-free, using OpenCV and onnxruntime.
+The serving process is torch-free, using OpenCV and onnxruntime.
 
 - **Input:** screenshots and web images, in light or dark mode. Phone photos
   of printed puzzles are out of scope (see [Limitations](#limitations)).

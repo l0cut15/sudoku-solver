@@ -1,10 +1,15 @@
 # AI Sudoku Solver
 
-Greenfield project per `spec.md`: a web app that takes an uploaded image of a Sudoku puzzle, extracts the digits via computer vision (EasyOCR + template matching), lets the user click cells to fix misread digits, solves with a backtracking algorithm, and offers the solution in an interactive UI plus a downloadable text export.
+Web app per `spec.md`: upload an image of a Sudoku puzzle, extract digits via OpenCV grid detection + a small CNN (ONNX), solve with backtracking, show the solution in an interactive UI, export as .txt.
 
-## Current state
+## Commands (verified 2026-11-28)
 
-As of 2026-11-28 the repo contains **only `spec.md`** — no code, no manifest (package.json / pyproject.toml), no git repo, no CI. There are therefore no verified build/test/lint commands yet. Do not assume any tooling exists; when you scaffold the project, create the manifest and update this file with the real commands.
+- Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
+- Test: `.venv/bin/python -m pytest` (23 tests, ~2s)
+- Run: `.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8321` → http://rpi5.local:8321
+- Re-export the digit model: `train/` scripts (synthetic data → NumPy CNN → `model.onnx`); eval: `train/eval_accuracy.py` (results in `data/accuracy_pipeline.json`).
+
+MVP is built (commits P0–P5, see KANBAN.md). Phase 2 backlog: click-to-correct, NPM.
 
 ## Locked decisions (see PLAN.md; Brett approved 2026-11-28)
 
@@ -19,6 +24,7 @@ None observable yet (no code). Follow PLAN.md phase boundaries — each phase en
 
 ## Pitfalls
 
-- Not a git repo yet: `git init` before the first code commit so history starts clean.
-- arm64 host (RPi5, 8GB-class): avoid dev deps that need large source builds; test installs before adding to requirements.
-- `spec.md` is the requirements source — feature list there (drag & drop upload, multi-layer OCR, click-to-correct, backtracking solve, responsive UI, .txt export) defines the MVP; don't gold-plate beyond it.
+- The serving process must stay torch-free (`import app.main` must not pull torch — `tests/test_smoke.py` enforces). Digit model is ONNX + NumPy; do not "modernize" it to PyTorch.
+- `model.onnx` and `data/accuracy_pipeline.json` are generated artifacts — regenerate via `train/`, don't hand-edit.
+- Tilted/vignetted phone photos of newspaper puzzles fail grid detection (HTTP 422 "no Sudoku grid found"). Printed scans and screenshots work. First post-MVP fix: CLAHE preprocessing / Hough quad fallback.
+- Digits are 1–9 only; empty cells are blanks, not the digit 0.

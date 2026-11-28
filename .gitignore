@@ -7,3 +7,4 @@ data/train_cache/
 data/digits_train.npz
 data/digits_test.npz
 data/digits_model.npz
+.env

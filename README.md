@@ -13,20 +13,67 @@ cloud calls. The serving process is torch-free, using OpenCV and onnxruntime.
 - **Stack:** FastAPI + vanilla JS, Python 3.13, OpenCV, a NumPy-trained CNN
   served with ONNX Runtime, and a pure-stdlib backtracking solver.
 
-## Quick start (Docker)
+## Install (Docker)
 
-```bash
-docker compose up -d --build        # → http://rpi5.local:8321
-SUDOKU_PORT=8322 docker compose up -d --build   # different host port
-docker compose logs -f              # tail logs
-docker compose down                 # stop
+The image is published on Docker Hub as
+[`l0cut15/sudoku-solver`](https://hub.docker.com/r/l0cut15/sudoku-solver)
+for `linux/amd64` and `linux/arm64`. You only need this `compose.yaml` (the
+same file is in the repo root):
+
+```yaml
+services:
+  sudoku:
+    image: l0cut15/sudoku-solver:latest
+    container_name: sudoku-solver
+    ports:
+      - "${SUDOKU_PORT:-8321}:8321"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
 ```
 
-The image is `python:3.13-slim` plus the runtime dependencies only (~384 MB on
-arm64). It runs as a non-root user on a read-only root filesystem, and has a
+```bash
+mkdir sudoku-solver && cd sudoku-solver   # save compose.yaml here
+docker compose up -d                      # → http://<host>:8321
+```
+
+```bash
+echo SUDOKU_PORT=8124 > .env            # publish on a different host port
+docker compose pull && docker compose up -d   # update to the latest image
+docker compose logs -f                  # tail logs
+docker compose down                     # stop
+```
+
+The image is `python:3.13-slim` plus the runtime dependencies only (~384 MB).
+It runs as a non-root user on a read-only root filesystem and has a
 `HEALTHCHECK` on `/api/health`. It contains `app/`, `static/` and
 `data/model.onnx`; the training code, test data and dev dependencies are left
 out (see `.dockerignore`).
+
+### Build from source
+
+```bash
+docker compose -f compose.yaml -f compose.build.yaml up -d --build
+```
+
+### Publishing a new image
+
+Build each architecture natively and combine them into one multi-arch tag.
+Here `$SHA` is `git rev-parse --short HEAD`.
+
+```bash
+# on an arm64 host (rpi5)
+docker build -t l0cut15/sudoku-solver:$SHA-arm64 . && docker push l0cut15/sudoku-solver:$SHA-arm64
+# on an amd64 host (10.10.11.11, /containers/sudoku-solver)
+docker build -t l0cut15/sudoku-solver:$SHA-amd64 . && docker push l0cut15/sudoku-solver:$SHA-amd64
+# then, on either host
+docker buildx imagetools create -t l0cut15/sudoku-solver:$SHA -t l0cut15/sudoku-solver:latest \
+  l0cut15/sudoku-solver:$SHA-amd64 l0cut15/sudoku-solver:$SHA-arm64
+```
+
+`:legacy-2025-08` is the earlier (Aug 2025) app that used to be `:latest`
+(port 8000); it's kept only as a backup.
 
 ## Local development
 
@@ -145,6 +192,7 @@ static/         single-page frontend (index.html)
 train/          synthetic data, NumPy CNN, ONNX export, accuracy eval
 data/           model.onnx (served), accuracy reports, real sample images
 tests/          pytest suite (one file per module + smoke/screenshot/API guards)
-Dockerfile, compose.yaml, .dockerignore
+Dockerfile, .dockerignore
+compose.yaml    install from Docker Hub · compose.build.yaml  build-from-source override
 spec.md         original brief · PLAN.md  design decisions · KANBAN.md  progress
 ```

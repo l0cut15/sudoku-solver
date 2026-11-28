@@ -1,7 +1,8 @@
+# Install: docker compose up -d   (pulls the published image from Docker Hub)
+# Build from source instead: docker compose -f compose.yaml -f compose.build.yaml up -d --build
 services:
   sudoku:
-    build: .
-    image: sudoku-solver:latest
+    image: l0cut15/sudoku-solver:latest
     container_name: sudoku-solver
     ports:
       - "${SUDOKU_PORT:-8321}:8321"

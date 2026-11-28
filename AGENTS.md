@@ -5,7 +5,8 @@ Web app per `spec.md`: upload an image of a Sudoku puzzle, extract digits via Op
 ## Commands (verified 2026-11-28)
 
 - Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt` (runtime-only deps are `requirements.txt`, used by the Docker image)
-- Docker: `docker compose up -d --build` → port 8321 (override with `SUDOKU_PORT=8322`)
+- Docker: `docker compose up -d` pulls `l0cut15/sudoku-solver:latest` (amd64 + arm64) → port 8321 (override with `SUDOKU_PORT=...` or `.env`). Build from source: add `-f compose.yaml -f compose.build.yaml ... --build`. Publishing steps are in the README.
+- Deployed: 10.10.11.11 `/containers/sudoku-solver` (git checkout, `.env` sets `SUDOKU_PORT=8124`); also the amd64 build host.
 - Test: `.venv/bin/python -m pytest` (32 tests, ~3s)
 - Run: `.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8321` → http://rpi5.local:8321
 - Re-export the digit model: `train/` scripts (synthetic data → NumPy CNN → `model.onnx`); eval: `train/eval_accuracy.py` (results in `data/accuracy_pipeline.json`).
@@ -36,5 +37,5 @@ MVP, click-to-correct, Docker packaging and the UI polish are done (see KANBAN.m
 - Digits are 1–9 only; empty cells are blanks, not the digit 0 (in API grids `0` encodes a blank).
 - `solver.solve` raises `SolverTimeout` past `MAX_NODES` (200k, ~0.7 s on rpi5); the API maps it to `timed_out: true`. Don't remove the budget: sparse duplicate-free grids otherwise run for minutes and block the server.
 - Frontend is one file (`static/index.html`, no build). Keep the element IDs (`picker`, `puzzle`, `solution`, `download`, `status`) and the `window.__app` hook stable; browser e2e checks drive them.
-- Docker: the container also publishes 8321, so it collides with a dev uvicorn; use `SUDOKU_PORT=...`. The image bakes in the code, so rebuild (`--build`) after changes. Only `app/`, `static/`, `data/model.onnx` and `requirements.txt` go in (`.dockerignore` is an allowlist); add new runtime files there.
+- Docker: the container also publishes 8321, so it collides with a dev uvicorn; use `SUDOKU_PORT=...`. The image bakes in the code, so rebuild (`--build`) after changes, and re-publish for the deployed host to see them. Only `app/`, `static/`, `data/model.onnx` and `requirements.txt` go in (`.dockerignore` is an allowlist); add new runtime files there.
 - Headless Chromium on rpi5: `/usr/bin/chromium` (wrapper script) hangs; call `/usr/lib/chromium/chromium` directly. In agent sessions (2026-11-28) Chromium could not reach any HTTP server, even localhost with the sandbox off; load `static/index.html` via `file://` and stub `fetch` instead.
